@@ -888,7 +888,7 @@ public sealed class PostgresPortalRepository
             while (await reader.ReadAsync(cancellationToken))
             {
                 var expiresAt = DateOnly.FromDateTime(reader.GetDateTime(reader.GetOrdinal("expires_at")));
-                var compliance = TrainingComplianceStatusCalculator.Calculate(expiresAt, DateOnly.FromDateTime(DateTime.Today));
+                var compliance = TrainingComplianceStatusCalculator.Calculate(expiresAt, BogotaClock.Today);
                 candidates.Add(new TrainingAlertCandidate(
                     reader.GetInt64(reader.GetOrdinal("record_id")),
                     reader.GetInt64(reader.GetOrdinal("employee_id")),
@@ -1690,7 +1690,7 @@ public sealed class PostgresPortalRepository
             while (await reader.ReadAsync(cancellationToken))
             {
                 var expiresAt = DateOnly.FromDateTime(reader.GetDateTime(reader.GetOrdinal("expires_at")));
-                var compliance = TrainingComplianceStatusCalculator.Calculate(expiresAt, DateOnly.FromDateTime(DateTime.Today));
+                var compliance = TrainingComplianceStatusCalculator.Calculate(expiresAt, BogotaClock.Today);
                 if (compliance.Status == "VENCIDO")
                 {
                     blockingExpiredRequirementsCount++;
@@ -1761,7 +1761,7 @@ public sealed class PostgresPortalRepository
             }
 
             var expiresAt = DateOnly.FromDateTime(reader.GetDateTime(reader.GetOrdinal("expires_at")));
-            var compliance = TrainingComplianceStatusCalculator.Calculate(expiresAt, DateOnly.FromDateTime(DateTime.Today));
+            var compliance = TrainingComplianceStatusCalculator.Calculate(expiresAt, BogotaClock.Today);
             summary.ActiveRequirementsCount++;
             if (GetComplianceSeverity(compliance.Status) > GetComplianceSeverity(summary.WorstComplianceStatus))
             {
@@ -2203,7 +2203,7 @@ public sealed class PostgresPortalRepository
         }
 
         var templateVersion = "I4-MVP-2";
-        var certificateNumber = $"SG-I4-{DateTime.UtcNow:yyyyMMdd}-{id:000000}";
+        var certificateNumber = $"SG-I4-{BogotaClock.Now:yyyyMMdd}-{id:000000}";
         var snapshot = new Dictionary<string, object?>(preview.Snapshot, StringComparer.OrdinalIgnoreCase)
         {
             ["certificateNumber"] = certificateNumber,
@@ -5102,7 +5102,7 @@ from schedule_exceptions where schedule_version_id = @id order by id";
     private static TrainingRecordResponse ReadTrainingRecord(NpgsqlDataReader reader)
     {
         var expiresAt = DateOnly.FromDateTime(reader.GetDateTime(reader.GetOrdinal("expires_at")));
-        var compliance = TrainingComplianceStatusCalculator.Calculate(expiresAt, DateOnly.FromDateTime(DateTime.Today));
+        var compliance = TrainingComplianceStatusCalculator.Calculate(expiresAt, BogotaClock.Today);
 
         return new TrainingRecordResponse(
             reader.GetInt64(reader.GetOrdinal("id")),

@@ -4,6 +4,19 @@ using Sg.SuperApp.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Todas las sesiones de PostgreSQL trabajan en hora de Bogota (now(), current_date), sin depender de
+// como este configurada la base. Si la cadena ya trae Timezone, se respeta.
+var postgresConnection = builder.Configuration.GetConnectionString("Postgres");
+if (!string.IsNullOrWhiteSpace(postgresConnection))
+{
+    var connectionBuilder = new Npgsql.NpgsqlConnectionStringBuilder(postgresConnection);
+    if (string.IsNullOrWhiteSpace(connectionBuilder.Timezone))
+    {
+        connectionBuilder.Timezone = "America/Bogota";
+        builder.Configuration["ConnectionStrings:Postgres"] = connectionBuilder.ConnectionString;
+    }
+}
+
 builder.Services.Configure<ApplicationOptions>(builder.Configuration.GetSection("Application"));
 builder.Services.AddSingleton<PostgresPortalRepository>();
 builder.Services.AddSingleton<EmployeeCsvPrevalidationService>();
