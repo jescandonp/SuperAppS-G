@@ -3,11 +3,14 @@ import type { AnnulCertificateRequest, AppModule, AuditEventsResponse, AuditFilt
 import type { ScheduleComparison, ScheduleProposal, SchedulingCapabilities, SchedulingClient, SchedulingConfigurationCreated, SchedulingProject, ShiftTemplate, UpsertSchedulingClientRequest, UpsertSchedulingProjectRequest } from "../types/portal";
 import type { PersistedSchedulingRuleBatch, PreEvaluateSchedulingRulesRequest, SchedulingEnvironmentScope, SchedulingRuleEvaluation, SchedulingRuleGateCode, SchedulingRuleProblem, SchedulingRuleProfile } from "../types/portal";
 
-const SESSION_TOKEN_KEY = "sg.superapp.sessionToken";
+// El token de sesion vive en una cookie HttpOnly que fija la API: este codigo nunca lo lee.
+// El encabezado personalizado es la defensa anti-CSRF (obliga a preflight de CORS).
+function getSessionHeaders(): Record<string, string> {
+  return { "X-Sg-Requested-With": "web" };
+}
 
-function getSessionHeaders(): HeadersInit {
-  const token = sessionStorage.getItem(SESSION_TOKEN_KEY);
-  return token ? { Authorization: `Bearer ${token}` } : {};
+function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(input, { ...init, credentials: "include" });
 }
 
 const RULE_GATE_CODES: readonly SchedulingRuleGateCode[] = [
@@ -63,7 +66,7 @@ async function readProblem(response: Response): Promise<SchedulingRuleProblem> {
 }
 
 async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await apiFetch(`${API_BASE_URL}${path}`, {
     headers: getSessionHeaders()
   });
 
@@ -75,7 +78,7 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 async function sendJson<T>(path: string, method: "POST" | "PUT", body?: unknown): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await apiFetch(`${API_BASE_URL}${path}`, {
     method,
     headers: {
       ...getSessionHeaders(),
@@ -95,7 +98,7 @@ async function sendJson<T>(path: string, method: "POST" | "PUT", body?: unknown)
 }
 
 async function downloadSchedulingExport(path: string, fileName: string): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}${path}`, { headers: getSessionHeaders() });
+  const response = await apiFetch(`${API_BASE_URL}${path}`, { headers: getSessionHeaders() });
   if (!response.ok) {
     let message: string | undefined;
     try {
@@ -217,7 +220,7 @@ export async function downloadScheduleXlsx(versionId: number, filters: { positio
 }
 
 async function downloadFile(path: string, fileName: string): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await apiFetch(`${API_BASE_URL}${path}`, {
     headers: getSessionHeaders()
   });
   if (!response.ok) {
@@ -332,10 +335,12 @@ export async function sendNotificationEmailSummary(request: NotificationEmailSum
 }
 
 export async function login(request: LoginRequest): Promise<LoginResponse> {
-  const response = await fetch(`${API_BASE_URL}/auth/login`, {
+  const response = await apiFetch(`${API_BASE_URL}/auth/login`, {
     method: "POST",
     headers: {
-      "Content-Type": "application/json"
+      "Content-Type": "application/json",
+      ...getSessionHeaders(),
+      "X-Sg-Cookie-Session": "1"
     },
     body: JSON.stringify(request)
   });
@@ -357,7 +362,7 @@ export async function login(request: LoginRequest): Promise<LoginResponse> {
 // el usuario salga: el cliente igual descarta su token.
 export async function logoutSession(): Promise<void> {
   try {
-    await fetch(`${API_BASE_URL}/auth/logout`, { method: "POST", headers: getSessionHeaders() });
+    await apiFetch(`${API_BASE_URL}/auth/logout`, { method: "POST", headers: getSessionHeaders() });
   } catch {
     // Sin conexion: el token expira solo a los 30 minutos.
   }
@@ -420,7 +425,7 @@ export async function fetchEmployeesPage(filters: {
   params.set("page", String(filters.page));
   params.set("pageSize", String(filters.pageSize));
 
-  const response = await fetch(`${API_BASE_URL}/portal/employees?${params.toString()}`, {
+  const response = await apiFetch(`${API_BASE_URL}/portal/employees?${params.toString()}`, {
     headers: getSessionHeaders()
   });
 
@@ -495,7 +500,7 @@ export async function fetchServicePositionsPage(filters: {
   params.set("page", String(filters.page));
   params.set("pageSize", String(filters.pageSize));
 
-  const response = await fetch(`${API_BASE_URL}/portal/positions?${params.toString()}`, {
+  const response = await apiFetch(`${API_BASE_URL}/portal/positions?${params.toString()}`, {
     headers: getSessionHeaders()
   });
 
@@ -670,7 +675,7 @@ export async function fetchTrainingComplianceDetail(employeeId: number): Promise
 }
 
 export async function downloadCertificatePdf(certificateId: number): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/portal/certificates/${certificateId}/download`, {
+  const response = await apiFetch(`${API_BASE_URL}/portal/certificates/${certificateId}/download`, {
     headers: getSessionHeaders()
   });
   if (!response.ok) {
@@ -710,7 +715,7 @@ export async function fetchImportBatchRows(batchId: number, classification?: Imp
 }
 
 export async function exportImportBatchErrors(batchId: number): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/portal/imports/${batchId}/errors/export`, {
+  const response = await apiFetch(`${API_BASE_URL}/portal/imports/${batchId}/errors/export`, {
     headers: getSessionHeaders()
   });
   if (!response.ok) {
@@ -727,7 +732,7 @@ export async function exportImportBatchErrors(batchId: number): Promise<void> {
 }
 
 async function postImportAction(batchId: number, action: "confirm" | "cancel"): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/portal/imports/${batchId}/${action}`, {
+  const response = await apiFetch(`${API_BASE_URL}/portal/imports/${batchId}/${action}`, {
     method: "POST",
     headers: getSessionHeaders()
   });
@@ -749,7 +754,7 @@ export async function prevalidateEmployeeCsv(file: File, uploadedBy: string): Pr
   body.append("file", file);
   body.append("uploadedBy", uploadedBy);
 
-  const response = await fetch(`${API_BASE_URL}/portal/imports/prevalidate`, {
+  const response = await apiFetch(`${API_BASE_URL}/portal/imports/prevalidate`, {
     method: "POST",
     headers: getSessionHeaders(),
     body

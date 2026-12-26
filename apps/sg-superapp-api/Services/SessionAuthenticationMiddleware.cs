@@ -14,10 +14,9 @@ public sealed class SessionAuthenticationMiddleware
         RequestUserContext userContext,
         PostgresPortalRepository repository)
     {
-        var authorization = context.Request.Headers.Authorization.FirstOrDefault();
-        if (authorization?.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) == true)
+        var token = SessionCookie.ResolveToken(context.Request);
+        if (token is not null)
         {
-            var token = authorization["Bearer ".Length..].Trim();
             userContext.User = await repository.GetSessionUserAsync(token, context.RequestAborted);
         }
 

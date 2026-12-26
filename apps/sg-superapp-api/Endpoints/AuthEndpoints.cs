@@ -38,7 +38,19 @@ public static class AuthEndpoints
                 logger.LogWarning("Login fallido de {Username} desde {RemoteIp}.", request.Username, clientIp);
             }
 
-            return response.Authenticated ? Results.Ok(response) : Results.BadRequest(response);
+            if (!response.Authenticated)
+            {
+                return Results.BadRequest(response);
+            }
+
+            // El navegador pide modo cookie: el token solo viaja en la cookie HttpOnly, no en el cuerpo.
+            if (SessionCookie.WantsCookieMode(httpContext.Request) && response.SessionToken is not null)
+            {
+                SessionCookie.Write(httpContext, response.SessionToken);
+                response = response with { SessionToken = null };
+            }
+
+            return Results.Ok(response);
         });
 
         app.MapPost("/api/auth/logout", async (HttpContext httpContext, RequestUserContext userContext, PostgresPortalRepository repository, ILogger<Program> logger, CancellationToken cancellationToken) =>
@@ -48,9 +60,9 @@ public static class AuthEndpoints
                 return Results.Unauthorized();
             }
 
-            var authorization = httpContext.Request.Headers.Authorization.FirstOrDefault();
-            var token = authorization!["Bearer ".Length..].Trim();
+            var token = SessionCookie.ResolveToken(httpContext.Request)!;
             await repository.RevokeSessionAsync(token, cancellationToken);
+            SessionCookie.Delete(httpContext);
             logger.LogInformation("Cierre de sesion de {Username}.", userContext.User.Username);
             return Results.NoContent();
         });
