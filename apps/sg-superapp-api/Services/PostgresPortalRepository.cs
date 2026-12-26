@@ -200,6 +200,36 @@ public sealed class PostgresPortalRepository
         return new LoginResponse(true, "Autenticado.", token, profile);
     }
 
+    public async Task<bool> UserHasPasswordAsync(string username, string password, CancellationToken cancellationToken = default)
+    {
+        const string sql = @"
+            select exists (
+                select 1 from app_users
+                where username = @username and password_hash = crypt(@password, password_hash));";
+
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        command.Parameters.AddWithValue("username", username);
+        command.Parameters.AddWithValue("password", password);
+        return (bool)(await command.ExecuteScalarAsync(cancellationToken) ?? false);
+    }
+
+    public async Task<bool> RevokeSessionAsync(string token, CancellationToken cancellationToken = default)
+    {
+        const string sql = @"
+            update app_sessions
+            set revoked_at = NOW()
+            where token_hash = encode(digest(@token, 'sha256'), 'hex')
+              and revoked_at is null;";
+
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        command.Parameters.AddWithValue("token", token);
+        return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
+    }
+
     public async Task<UserProfileResponse?> GetSessionUserAsync(string token, CancellationToken cancellationToken = default)
     {
         const string sql = @"

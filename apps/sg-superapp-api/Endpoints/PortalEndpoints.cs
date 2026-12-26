@@ -377,7 +377,7 @@ public static class PortalEndpoints
             return updated ? Results.Ok(await repository.GetPositionRequirementAsync(id, cancellationToken)) : Results.NotFound();
         });
 
-        app.MapGet("/api/portal/modules/{role}", async (string role, PortalAuthorizationService authorization, MockPortalQueryService portalService, PostgresPortalRepository repository, CancellationToken cancellationToken) =>
+        app.MapGet("/api/portal/modules/{role}", async (string role, PortalAuthorizationService authorization, PostgresPortalRepository repository, CancellationToken cancellationToken) =>
         {
             var denied = await authorization.RequireAsync("DASHBOARD", "VIEW", cancellationToken);
             if (denied is not null)
@@ -385,16 +385,17 @@ public static class PortalEndpoints
                 return denied;
             }
 
-            if (!TryParseRole(role, out var parsedRole))
+            if (!TryParseRole(role, out _))
             {
                 return Results.BadRequest(new { message = "Rol no soportado." });
             }
 
-            var modules = await repository.CanConnectAsync(cancellationToken)
-                ? await repository.GetModulesAsync(role, cancellationToken)
-                : portalService.GetModules(parsedRole);
+            if (!await repository.CanConnectAsync(cancellationToken))
+            {
+                return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+            }
 
-            return Results.Ok(modules);
+            return Results.Ok(await repository.GetModulesAsync(role, cancellationToken));
         });
 
         app.MapGet("/api/portal/dashboard", async (PortalAuthorizationService authorization, PostgresPortalRepository repository, RequestUserContext userContext, CancellationToken cancellationToken) =>
@@ -624,13 +625,27 @@ public static class PortalEndpoints
             return Results.Ok(result);
         });
 
-        app.MapGet("/api/portal/notifications/{username}", async (string username, MockPortalQueryService portalService, PostgresPortalRepository repository, CancellationToken cancellationToken) =>
+        // Ruta heredada: exige sesion y permiso, y solo devuelve las notificaciones del propio
+        // usuario autenticado (antes cualquiera podia leer las de otro usuario).
+        app.MapGet("/api/portal/notifications/{username}", async (string username, PortalAuthorizationService authorization, PostgresPortalRepository repository, RequestUserContext userContext, CancellationToken cancellationToken) =>
         {
-            var notifications = await repository.CanConnectAsync(cancellationToken)
-                ? await repository.GetNotificationsAsync(username, cancellationToken)
-                : portalService.GetNotifications(username);
+            var denied = await authorization.RequireAsync("NOTIFICATIONS", "VIEW", cancellationToken);
+            if (denied is not null)
+            {
+                return denied;
+            }
 
-            return Results.Ok(notifications);
+            if (!string.Equals(username, userContext.User!.Username, StringComparison.OrdinalIgnoreCase))
+            {
+                return Results.StatusCode(StatusCodes.Status403Forbidden);
+            }
+
+            if (!await repository.CanConnectAsync(cancellationToken))
+            {
+                return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+            }
+
+            return Results.Ok(await repository.GetNotificationsAsync(userContext.User.Username, cancellationToken));
         });
 
         app.MapGet("/api/portal/employees", async (string? search, string? status, string? jobTitle, string? completeness, int? page, int? pageSize, HttpContext httpContext, PortalAuthorizationService authorization, PostgresPortalRepository repository, RequestUserContext userContext, CancellationToken cancellationToken) =>

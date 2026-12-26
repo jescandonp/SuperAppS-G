@@ -5,8 +5,6 @@ using Sg.SuperApp.Api.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.Configure<ApplicationOptions>(builder.Configuration.GetSection("Application"));
-builder.Services.AddSingleton<MockIdentityService>();
-builder.Services.AddSingleton<MockPortalQueryService>();
 builder.Services.AddSingleton<PostgresPortalRepository>();
 builder.Services.AddSingleton<EmployeeCsvPrevalidationService>();
 builder.Services.AddSingleton<EmployeeXlsxPrevalidationService>();
@@ -20,19 +18,45 @@ builder.Services.AddSingleton<SchedulingRuleEvaluator>();
 builder.Services.AddSingleton<SchedulingRuleHttpRepository>();
 builder.Services.AddScoped<RequestUserContext>();
 builder.Services.AddScoped<PortalAuthorizationService>();
+builder.Services.AddSingleton<LoginAttemptLimiter>();
+
+// Origenes permitidos: por configuracion (Cors:AllowedOrigins), con el frontend local por defecto.
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+    is { Length: > 0 } configuredOrigins
+    ? configuredOrigins
+    : new[] { "http://localhost:3000", "http://127.0.0.1:3000" };
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("LocalFrontend", policy =>
     {
         policy
-            .WithOrigins("http://localhost:3000", "http://127.0.0.1:3000")
+            .WithOrigins(allowedOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod()
+            .AllowCredentials()
             .WithExposedHeaders("X-Total-Count");
     });
 });
 
 var app = builder.Build();
+
+await SecureConfigurationCheck.RunAsync(app);
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+
+app.Use(async (context, next) =>
+{
+    var headers = context.Response.Headers;
+    headers["X-Content-Type-Options"] = "nosniff";
+    headers["X-Frame-Options"] = "DENY";
+    headers["Referrer-Policy"] = "no-referrer";
+    headers["Cache-Control"] = "no-store";
+    await next();
+});
 
 app.UseCors("LocalFrontend");
 app.UseMiddleware<SessionAuthenticationMiddleware>();

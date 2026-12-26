@@ -50,36 +50,29 @@ public static class CertificateSignatureStamp
             return null;
         }
 
+        // Toda ruta (relativa o absoluta) debe quedar dentro del directorio de firmas despues de
+        // normalizar: ni un "..\..\algo" ni una ruta absoluta pueden leer archivos arbitrarios
+        // del servidor. Path.Combine descarta la base cuando la ruta es absoluta, por eso se
+        // normaliza el resultado y se valida igual.
+        var baseDirectory = Path.GetFullPath(SignaturesDirectory);
+        var baseWithSeparator = baseDirectory.EndsWith(Path.DirectorySeparatorChar)
+            ? baseDirectory
+            : baseDirectory + Path.DirectorySeparatorChar;
+
         string resolved;
-        if (Path.IsPathRooted(signaturePath))
+        try
         {
-            resolved = signaturePath;
+            resolved = Path.GetFullPath(Path.Combine(baseDirectory, signaturePath));
         }
-        else
+        catch (Exception)
         {
-            // Ruta relativa: debe quedar dentro del directorio de firmas despues de
-            // normalizar, para que un "..\..\algo" no pueda leer archivos arbitrarios.
-            var baseDirectory = Path.GetFullPath(SignaturesDirectory);
-            var baseWithSeparator = baseDirectory.EndsWith(Path.DirectorySeparatorChar)
-                ? baseDirectory
-                : baseDirectory + Path.DirectorySeparatorChar;
+            return null;
+        }
 
-            string candidate;
-            try
-            {
-                candidate = Path.GetFullPath(Path.Combine(baseDirectory, signaturePath));
-            }
-            catch (Exception)
-            {
-                return null;
-            }
-
-            if (!candidate.StartsWith(baseWithSeparator, StringComparison.OrdinalIgnoreCase))
-            {
-                return null;
-            }
-
-            resolved = candidate;
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (!resolved.StartsWith(baseWithSeparator, comparison))
+        {
+            return null;
         }
 
         return File.Exists(resolved) ? resolved : null;

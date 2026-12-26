@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { archiveNotification, fetchCurrentUser, fetchModules, fetchNotificationUnreadCount, fetchNotificationsInbox, login, markNotificationAsRead } from "../services/portalApi";
+import { archiveNotification, fetchCurrentUser, fetchModules, fetchNotificationUnreadCount, fetchNotificationsInbox, login, logoutSession, markNotificationAsRead } from "../services/portalApi";
 import { mockCurrentUser, mockNotifications, modulesByRole } from "../mock/session";
 import type { AppModule, CurrentUser, LoginRequest, NotificationFilters, NotificationItem } from "../types/portal";
 
 const SESSION_USER_KEY = "sg.superapp.currentUser";
-const SESSION_TOKEN_KEY = "sg.superapp.sessionToken";
 
 interface PortalShellState {
   user: CurrentUser | null;
@@ -34,7 +33,6 @@ function readStoredUser(): CurrentUser | null {
     return JSON.parse(raw) as CurrentUser;
   } catch {
     sessionStorage.removeItem(SESSION_USER_KEY);
-    sessionStorage.removeItem(SESSION_TOKEN_KEY);
     return null;
   }
 }
@@ -50,8 +48,9 @@ export function usePortalShell(): PortalShellState {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const logout = useCallback(() => {
+    // Se revoca en el servidor antes de borrar el perfil local (sin esperar la respuesta).
+    void logoutSession();
     sessionStorage.removeItem(SESSION_USER_KEY);
-    sessionStorage.removeItem(SESSION_TOKEN_KEY);
     setUser(null);
     setModules([]);
     setNotifications([]);
@@ -146,9 +145,6 @@ export function usePortalShell(): PortalShellState {
       }
 
       sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(response.user));
-      if (response.sessionToken) {
-        sessionStorage.setItem(SESSION_TOKEN_KEY, response.sessionToken);
-      }
       setUser(response.user);
     } catch (error) {
       const message = error instanceof Error ? error.message : "No fue posible iniciar sesion.";
