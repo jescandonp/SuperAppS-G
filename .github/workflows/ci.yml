@@ -22,7 +22,13 @@ jobs:
         with:
           dotnet-version: 6.0.x
       - name: Compilar
-        run: dotnet build apps/sg-superapp-api/sg-superapp-api.csproj -c Release --warnaserror
+        # Las advertencias de codigo son errores. NETSDK1138 (net6.0 sin soporte) y NU1903 (Npgsql 6.0.10
+        # vulnerable) son ciertas hoy y se resuelven con el salto a .NET 10: siguen visibles como aviso, sin
+        # romper el CI. Al migrar, quitar WarningsNotAsErrors.
+        run: >
+          dotnet build apps/sg-superapp-api/sg-superapp-api.csproj -c Release
+          -p:TreatWarningsAsErrors=true
+          "-p:WarningsNotAsErrors=NETSDK1138%3BNU1903"
       - name: Paquetes con vulnerabilidades conocidas
         # Informativo: no bloquea, pero deja el listado en el log de cada PR.
         continue-on-error: true
