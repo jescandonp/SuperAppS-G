@@ -338,10 +338,12 @@ Corregido en la rama `claude/vps-deployment-version-update-1190a8` y probado con
 | S3 login de prueba sin base de datos | Corregido: sin base de datos el login responde 503; se eliminaron los servicios de prueba |
 | S4 sin límite de intentos | Corregido: 5 fallos por usuario en 15 minutos bloquean con 429 (en memoria; se reinicia con la API) |
 | S5 sin cierre de sesión | Corregido: `POST /api/auth/logout` revoca la sesión en el servidor y el frontend lo llama |
-| S6 sin cabeceras de seguridad | Parcial: `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Cache-Control: no-store` y HSTS fuera de desarrollo. Falta CSP en el frontend |
+| S6 sin cabeceras de seguridad ni CSP, token en `sessionStorage` | Corregido: cabeceras `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Cache-Control: no-store` y HSTS fuera de desarrollo; CSP en el build del frontend; el token viaja en una cookie `HttpOnly` + `SameSite=Strict` con defensa CSRF por cabecera. Probado en navegador |
 | S7 firmas con ruta absoluta | Corregido: toda ruta debe quedar dentro del directorio de firmas |
 | S8/S2 clave de base de datos y `Admin123` | Mitigado, no resuelto: con `Security__RequireSecureConfig=true` la API no arranca si queda la clave de ejemplo, la clave por defecto de `admin.sg` o CORS local. La siembra de desarrollo sigue usando `Admin123` |
 | S9 CORS fijo | Corregido: `Cors:AllowedOrigins` por configuración |
 | S10 sin registro de eventos | Parcial: login correcto, fallido, bloqueado y logout quedan en el log |
 
-Pendiente: sacar la clave de `appsettings.json` hacia variables de entorno en el despliegue, cambiar la clave de `admin.sg` al desplegar, mover el token fuera de `sessionStorage`, CSP, y revisar `Verify-SgSuperAppI1.ps1` (llama a rutas que ya exigen sesión). La verificación de tipos del frontend no se pudo correr (el worktree no tiene `node_modules`).
+**Auditoría de endpoints (S1, 2026-12-26).** Se revisaron los 106 endpoints. Análisis estático: todos los que modifican datos exigen sesión y permiso, directamente o mediante los helpers `RequireSchedulingConfigurationAsync` y `ExportScheduleAsync`. Prueba dinámica: las 49 rutas GET, llamadas sin sesión, responden 401, salvo `/api/health` y `/` (públicas a propósito) y dos rutas de reglas que devuelven 400 por parámetros de consulta obligatorios ausentes (el handler autentica primero). No se probaron los métodos que modifican datos en ejecución, para no alterar la base compartida.
+
+Pendiente: S11 (PDF de certificados sin cifrar y dentro del directorio de publish; se resuelve en F2/F3), auditoría de accesos de lectura a datos personales (S10), cambiar la clave de `admin.sg` y pasar la clave de la base por variable de entorno al desplegar, quitar los valores por defecto del formulario de login, y revisar `Verify-SgSuperAppI1.ps1` (llama a rutas que ya exigen sesión). La verificación de tipos del frontend ya pasa.
