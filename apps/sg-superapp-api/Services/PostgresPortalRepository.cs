@@ -2254,7 +2254,8 @@ public sealed class PostgresPortalRepository
                 insertCommand.Parameters.AddWithValue("purpose", preview.Purpose);
                 insertCommand.Parameters.Add("snapshotPayload", NpgsqlDbType.Jsonb).Value = JsonSerializer.Serialize(snapshot);
                 insertCommand.Parameters.AddWithValue("previewContent", preview.PreviewContent);
-                insertCommand.Parameters.AddWithValue("pdfPath", pdfPath);
+                // Solo el nombre: el directorio sale de SG_CERTIFICATES_PDF_DIR, asi la fila sobrevive a cambiar de servidor o de SO.
+                insertCommand.Parameters.AddWithValue("pdfPath", pdfFileName);
                 insertCommand.Parameters.AddWithValue("templateVersion", templateVersion);
                 insertCommand.Parameters.AddWithValue("createdBy", actorUsername);
                 insertCommand.Parameters.AddWithValue("approvedBy", actorUsername);
@@ -2408,7 +2409,7 @@ public sealed class PostgresPortalRepository
 
         var certificateNumber = reader.GetString(reader.GetOrdinal("certificate_number"));
         var pdfPath = reader.GetString(reader.GetOrdinal("pdf_path"));
-        return ($"{certificateNumber}.pdf", pdfPath);
+        return ($"{certificateNumber}.pdf", ResolveCertificatePdfPath(pdfPath));
     }
 
     public async Task<LaborCertificateResponse?> AnnulCertificateAsync(long certificateId, string reason, long actorUserId, string actorUsername, CancellationToken cancellationToken = default)
@@ -5363,7 +5364,7 @@ from schedule_exceptions where schedule_version_id = @id order by id";
             snapshot.TryGetValue("employeeFullName", out var employeeFullName) ? employeeFullName?.ToString() ?? string.Empty : string.Empty,
             snapshot.TryGetValue("signerFullName", out var signerFullName) ? signerFullName?.ToString() ?? string.Empty : string.Empty,
             reader.IsDBNull(reader.GetOrdinal("preview_content")) ? string.Empty : reader.GetString(reader.GetOrdinal("preview_content")),
-            Path.GetFileName(reader.IsDBNull(reader.GetOrdinal("pdf_path")) ? string.Empty : reader.GetString(reader.GetOrdinal("pdf_path"))),
+            PdfFileNameOf(reader.IsDBNull(reader.GetOrdinal("pdf_path")) ? string.Empty : reader.GetString(reader.GetOrdinal("pdf_path"))),
             reader.GetString(reader.GetOrdinal("template_version")),
             reader.GetString(reader.GetOrdinal("created_by")),
             reader.IsDBNull(reader.GetOrdinal("approved_by")) ? null : reader.GetString(reader.GetOrdinal("approved_by")),
@@ -5373,13 +5374,28 @@ from schedule_exceptions where schedule_version_id = @id order by id";
             snapshot);
     }
 
-    private static string GetCertificatePdfPath(string fileName)
+    private static string GetCertificatePdfDirectory()
     {
         var configuredDirectory = Environment.GetEnvironmentVariable("SG_CERTIFICATES_PDF_DIR");
-        var directory = string.IsNullOrWhiteSpace(configuredDirectory)
+        return string.IsNullOrWhiteSpace(configuredDirectory)
             ? Path.Combine(AppContext.BaseDirectory, "generated-certificates")
             : configuredDirectory;
-        return Path.Combine(directory, fileName);
+    }
+
+    private static string GetCertificatePdfPath(string fileName) => Path.Combine(GetCertificatePdfDirectory(), fileName);
+
+    // Las filas antiguas guardan la ruta absoluta de Windows (C:\...\X.pdf); las nuevas, solo el nombre.
+    // Se normalizan los separadores porque en Linux Path.GetFileName no parte por barra invertida.
+    private static string PdfFileNameOf(string storedPath) => Path.GetFileName(storedPath.Replace('\\', '/'));
+
+    private static string ResolveCertificatePdfPath(string storedPath)
+    {
+        if (Path.IsPathRooted(storedPath) && File.Exists(storedPath))
+        {
+            return storedPath;
+        }
+
+        return GetCertificatePdfPath(PdfFileNameOf(storedPath));
     }
 
     private static PositionAssignmentResponse ReadPositionAssignment(NpgsqlDataReader reader)
