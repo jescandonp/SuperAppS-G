@@ -327,3 +327,21 @@ Resumen de la revisión. **Debe validarlo un abogado de S&G**; no es concepto ju
 - Oracle región Colombia — https://www.oracle.com/news/announcement/oracle-partners-with-claro-to-open-colombias-first-hyperscale-cloud-region-2023-12-06/
 - SIC Circular Externa 003/2025 — https://sedeelectronica.sic.gov.co/sites/default/files/normativa/Circular%20Externa%20003%20de%202025.pdf
 - SIC Circular 005/2017 — https://cancilleria.gov.co/normograma/compilacion/docs/circular_superindustria_0005_2017.htm
+
+## Anexo: avance de la Fase 1 (2026-12-26)
+
+Corregido en la rama `claude/vps-deployment-version-update-1190a8` y probado contra una API local (compila sin advertencias; 4 de 5 verificadores de seguridad/notificaciones pasan, el de bandeja falla por datos de la base compartida):
+
+| Bloqueante | Estado |
+|---|---|
+| S1 notificaciones sin sesión | Corregido: exige sesión y permiso, y solo devuelve las del propio usuario (401 sin sesión, 403 a otro usuario) |
+| S3 login de prueba sin base de datos | Corregido: sin base de datos el login responde 503; se eliminaron los servicios de prueba |
+| S4 sin límite de intentos | Corregido: 5 fallos por usuario en 15 minutos bloquean con 429 (en memoria; se reinicia con la API) |
+| S5 sin cierre de sesión | Corregido: `POST /api/auth/logout` revoca la sesión en el servidor y el frontend lo llama |
+| S6 sin cabeceras de seguridad | Parcial: `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Cache-Control: no-store` y HSTS fuera de desarrollo. Falta CSP en el frontend |
+| S7 firmas con ruta absoluta | Corregido: toda ruta debe quedar dentro del directorio de firmas |
+| S8/S2 clave de base de datos y `Admin123` | Mitigado, no resuelto: con `Security__RequireSecureConfig=true` la API no arranca si queda la clave de ejemplo, la clave por defecto de `admin.sg` o CORS local. La siembra de desarrollo sigue usando `Admin123` |
+| S9 CORS fijo | Corregido: `Cors:AllowedOrigins` por configuración |
+| S10 sin registro de eventos | Parcial: login correcto, fallido, bloqueado y logout quedan en el log |
+
+Pendiente: sacar la clave de `appsettings.json` hacia variables de entorno en el despliegue, cambiar la clave de `admin.sg` al desplegar, mover el token fuera de `sessionStorage`, CSP, y revisar `Verify-SgSuperAppI1.ps1` (llama a rutas que ya exigen sesión). La verificación de tipos del frontend no se pudo correr (el worktree no tiene `node_modules`).

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { archiveNotification, fetchCurrentUser, fetchModules, fetchNotificationUnreadCount, fetchNotificationsInbox, login, markNotificationAsRead } from "../services/portalApi";
+import { archiveNotification, fetchCurrentUser, fetchModules, fetchNotificationUnreadCount, fetchNotificationsInbox, login, logoutSession, markNotificationAsRead } from "../services/portalApi";
 import { mockCurrentUser, mockNotifications, modulesByRole } from "../mock/session";
 import type { AppModule, CurrentUser, LoginRequest, NotificationFilters, NotificationItem } from "../types/portal";
 
@@ -50,6 +50,8 @@ export function usePortalShell(): PortalShellState {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const logout = useCallback(() => {
+    // Se revoca en el servidor antes de borrar el token local (sin esperar la respuesta).
+    void logoutSession();
     sessionStorage.removeItem(SESSION_USER_KEY);
     sessionStorage.removeItem(SESSION_TOKEN_KEY);
     setUser(null);

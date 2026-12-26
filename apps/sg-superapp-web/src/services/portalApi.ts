@@ -340,6 +340,10 @@ export async function login(request: LoginRequest): Promise<LoginResponse> {
     body: JSON.stringify(request)
   });
 
+  if (response.status === 503) {
+    throw new Error("El servicio no esta disponible en este momento. Intente de nuevo en unos minutos.");
+  }
+
   const data = (await response.json()) as LoginResponse;
 
   if (!response.ok) {
@@ -347,6 +351,16 @@ export async function login(request: LoginRequest): Promise<LoginResponse> {
   }
 
   return data;
+}
+
+// Revoca la sesion en el servidor. Si falla (red caida, sesion ya vencida) no debe impedir que
+// el usuario salga: el cliente igual descarta su token.
+export async function logoutSession(): Promise<void> {
+  try {
+    await fetch(`${API_BASE_URL}/auth/logout`, { method: "POST", headers: getSessionHeaders() });
+  } catch {
+    // Sin conexion: el token expira solo a los 30 minutos.
+  }
 }
 
 export async function fetchEmployees(filters: { search?: string; status?: string; jobTitle?: string; completeness?: string }): Promise<EmployeeSummary[]> {
