@@ -1,14 +1,14 @@
 # Imagen Debian (no Alpine ni chiseled): trae ICU y tzdata, que la API necesita para la cultura es-CO
 # y para calcular vencimientos en hora de Bogota. No activar InvariantGlobalization.
 # Contexto de build: esta carpeta (apps/sg-superapp-api).
-FROM mcr.microsoft.com/dotnet/sdk:6.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY sg-superapp-api.csproj ./
 RUN dotnet restore
 COPY . .
 RUN dotnet publish -c Release -o /app --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:6.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 # tzdata e ICU ya vienen en la imagen base de Debian. Liberation Sans: metricamente compatible con Arial y redistribuible. La usa CertificateFontResolver.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends fonts-liberation \

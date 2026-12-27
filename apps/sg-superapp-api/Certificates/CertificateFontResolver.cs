@@ -1,9 +1,9 @@
-using PdfSharpCore.Fonts;
+using PdfSharp.Fonts;
 
 namespace Sg.SuperApp.Api.Certificates;
 
 /// <summary>
-/// PdfSharpCore no lee fuentes del sistema operativo por si solo; este resolutor
+/// PDFsharp no lee fuentes del sistema operativo por si solo; este resolutor
 /// mapea la familia "CertificateBody" a Arial (Windows) o a Liberation Sans (Linux), que cubren
 /// tildes y ñ. Liberation Sans es metricamente compatible con Arial: el texto ocupa el mismo ancho,
 /// asi que el diseño del certificado no cambia. Arial no se puede redistribuir; Liberation si (SIL OFL).

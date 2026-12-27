@@ -1,9 +1,9 @@
-using PdfSharpCore.Drawing;
+using PdfSharp.Drawing;
 
 namespace Sg.SuperApp.Api.Certificates;
 
 /// <summary>
-/// Ajuste de linea real compartido por ambas plantillas. PdfSharpCore NO hace
+/// Ajuste de linea real compartido por ambas plantillas. PDFsharp NO hace
 /// word-wrap dentro de <see cref="XGraphics.DrawString(string, XFont, XBrush, XRect, XStringFormat)"/>:
 /// dibuja una sola linea y deja que el sobrante se salga de la pagina. Aqui se parte
 /// el texto en lineas midiendo de verdad con MeasureString y se devuelve la posicion

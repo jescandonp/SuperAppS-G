@@ -1,4 +1,4 @@
-using PdfSharpCore.Drawing;
+using PdfSharp.Drawing;
 
 namespace Sg.SuperApp.Api.Certificates;
 
@@ -30,11 +30,11 @@ public static class RetirementCertificateTemplate
     {
         CertificateLetterhead.Draw(gfx);
 
-        var titleFont = new XFont(CertificateFontResolver.FamilyName, 12, XFontStyle.Bold);
-        var boldFont = new XFont(CertificateFontResolver.FamilyName, 10, XFontStyle.Bold);
-        var bodyFont = new XFont(CertificateFontResolver.FamilyName, 10, XFontStyle.Regular);
-        var underlineFont = new XFont(CertificateFontResolver.FamilyName, 9, XFontStyle.BoldItalic);
-        var numberFont = new XFont(CertificateFontResolver.FamilyName, 8, XFontStyle.Regular);
+        var titleFont = new XFont(CertificateFontResolver.FamilyName, 12, XFontStyleEx.Bold);
+        var boldFont = new XFont(CertificateFontResolver.FamilyName, 10, XFontStyleEx.Bold);
+        var bodyFont = new XFont(CertificateFontResolver.FamilyName, 10, XFontStyleEx.Regular);
+        var underlineFont = new XFont(CertificateFontResolver.FamilyName, 9, XFontStyleEx.BoldItalic);
+        var numberFont = new XFont(CertificateFontResolver.FamilyName, 8, XFontStyleEx.Regular);
         var brush = XBrushes.Black;
         var lineHeight = CertificateTextLayout.LineHeightFor(bodyFont);
 

@@ -1,5 +1,5 @@
 using System.Globalization;
-using PdfSharpCore.Drawing;
+using PdfSharp.Drawing;
 
 namespace Sg.SuperApp.Api.Certificates;
 
@@ -34,10 +34,10 @@ public static class StandardCertificateTemplate
     {
         CertificateLetterhead.Draw(gfx);
 
-        var titleFont = new XFont(CertificateFontResolver.FamilyName, 13, XFontStyle.Bold);
-        var labelFont = new XFont(CertificateFontResolver.FamilyName, 10, XFontStyle.Bold);
-        var valueFont = new XFont(CertificateFontResolver.FamilyName, 10, XFontStyle.Regular);
-        var numberFont = new XFont(CertificateFontResolver.FamilyName, 8, XFontStyle.Regular);
+        var titleFont = new XFont(CertificateFontResolver.FamilyName, 13, XFontStyleEx.Bold);
+        var labelFont = new XFont(CertificateFontResolver.FamilyName, 10, XFontStyleEx.Bold);
+        var valueFont = new XFont(CertificateFontResolver.FamilyName, 10, XFontStyleEx.Regular);
+        var numberFont = new XFont(CertificateFontResolver.FamilyName, 8, XFontStyleEx.Regular);
         var brush = XBrushes.Black;
         var lineHeight = CertificateTextLayout.LineHeightFor(valueFont);
 

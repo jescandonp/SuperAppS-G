@@ -18,10 +18,10 @@ public sealed class EmployeeXlsxPrevalidationService
     {
         using var document = SpreadsheetDocument.Open(stream, false);
         var workbookPart = document.WorkbookPart ?? throw new InvalidDataException("El archivo XLSX no contiene un libro valido.");
-        var sheet = workbookPart.Workbook.Sheets?.Elements<Sheet>().FirstOrDefault()
+        var sheet = workbookPart.Workbook?.Sheets?.Elements<Sheet>().FirstOrDefault()
             ?? throw new InvalidDataException("El archivo XLSX no contiene hojas.");
         var worksheetPart = (WorksheetPart)workbookPart.GetPartById(sheet.Id!);
-        var rows = worksheetPart.Worksheet.GetFirstChild<SheetData>()?.Elements<Row>().ToArray()
+        var rows = worksheetPart.Worksheet?.GetFirstChild<SheetData>()?.Elements<Row>().ToArray()
             ?? Array.Empty<Row>();
 
         if (rows.Length < 2)
