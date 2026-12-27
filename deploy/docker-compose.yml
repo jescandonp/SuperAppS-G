@@ -1,0 +1,57 @@
+# Piloto S&G Super App: Caddy (TLS + frontend + proxy) -> API -> PostgreSQL.
+# Produccion: PostgreSQL administrado (ConnectionStrings__Postgres en .env) y SIN el perfil "local".
+# Pruebas locales: docker compose --profile local up --build   (agrega un PostgreSQL en contenedor)
+name: sg-superapp
+
+services:
+  caddy:
+    build:
+      context: ../apps/sg-superapp-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    ports:
+      # Por defecto solo en loopback: nada queda expuesto a internet. Para Zero Trust/VPN, BIND_ADDRESS es la IP
+      # de la interfaz privada (p. ej. la de Tailscale) y el cortafuegos del servidor bloquea el resto.
+      - "${BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-80}:80"
+      - "${BIND_ADDRESS:-127.0.0.1}:${HTTPS_PORT:-443}:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+
+  api:
+    build:
+      context: ../apps/sg-superapp-api
+    restart: unless-stopped
+    expose:
+      - "8080"
+    environment:
+      ConnectionStrings__Postgres: ${POSTGRES_CONNECTION}
+      # true = la API se niega a arrancar con claves de ejemplo, CORS local o admin.sg/Admin123.
+      Security__RequireSecureConfig: ${SECURE_CONFIG:-true}
+      Cors__AllowedOrigins__0: https://${SITE_ADDRESS:-localhost}
+      Proxy__TrustForwardedHeaders: "true"
+      TZ: America/Bogota
+    volumes:
+      - certificates:/data/certificates
+
+  db:
+    profiles: ["local"]
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${LOCAL_DB_NAME:-sg_superapp}
+      POSTGRES_USER: ${LOCAL_DB_USER:-sg_app}
+      # Sin clave, el contenedor de PostgreSQL se niega a arrancar: defina LOCAL_DB_PASSWORD para el perfil local.
+      POSTGRES_PASSWORD: ${LOCAL_DB_PASSWORD:-}
+      TZ: America/Bogota
+    volumes:
+      - pgdata:/var/lib/postgresql
+
+volumes:
+  caddy_data:
+  caddy_config:
+  certificates:
+  pgdata:

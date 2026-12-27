@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.HttpOverrides;
 using Sg.SuperApp.Api.Configuration;
 using Sg.SuperApp.Api.Endpoints;
 using Sg.SuperApp.Api.Services;
@@ -52,9 +53,29 @@ builder.Services.AddCors(options =>
     });
 });
 
+// Detras de un proxy (Caddy) la API solo ve conexiones HTTP desde el proxy: sin esto la cookie de sesion no
+// se marca Secure y el limite de intentos agrupa a todos los usuarios bajo la IP del proxy. Es opt-in
+// (Proxy__TrustForwardedHeaders=true) porque confiar en X-Forwarded-* solo es seguro si la API no es alcanzable
+// directamente: en el compose de produccion no publica ningun puerto.
+var trustForwardedHeaders = builder.Configuration.GetValue<bool>("Proxy:TrustForwardedHeaders");
+if (trustForwardedHeaders)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+    });
+}
+
 var app = builder.Build();
 
 await SecureConfigurationCheck.RunAsync(app);
+
+if (trustForwardedHeaders)
+{
+    app.UseForwardedHeaders();
+}
 
 if (!app.Environment.IsDevelopment())
 {
