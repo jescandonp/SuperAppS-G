@@ -64,3 +64,24 @@ Los seeds dejan preparado:
 - contrasena inicial `Admin123`
 - rol `ADMIN`
 - notificaciones shell de arranque
+
+## Aplicar migraciones con control de versiones (Linux, servidor y contenedor)
+
+`db/apply-migrations.sh` aplica `db/migrations/*.sql` en orden y registra cada una en la tabla `schema_migrations`
+(version, archivo, checksum, fecha). Solo necesita `psql` y las variables estandar `PGHOST`, `PGPORT`, `PGDATABASE`,
+`PGUSER` y `PGPASSWORD`.
+
+```bash
+db/apply-migrations.sh                 # aplica las pendientes
+db/apply-migrations.sh --status        # aplicadas y pendientes, sin cambiar nada
+db/apply-migrations.sh --baseline 012  # base creada a mano: registra 001..012 sin ejecutarlas
+db/apply-migrations.sh --seeds         # ademas aplica db/seeds (SOLO desarrollo)
+```
+
+- Una migracion ya aplicada se omite; si su contenido cambio despues, el script se detiene con error. Nunca se edita
+  una migracion aplicada: se agrega una nueva con el siguiente numero.
+- Cada migracion corre junto con su registro en una sola transaccion (si el archivo trae su propio `BEGIN/COMMIT`, se
+  ejecuta tal cual y el registro se escribe despues).
+- **Los seeds no se aplican en produccion**: crean `admin.sg` con la clave `Admin123` y otros usuarios de prueba.
+  En un despliegue real los usuarios y claves se crean aparte.
+- Para una base que ya existia (desarrollo o piloto local), ejecute una vez `--baseline <ultima migracion aplicada>`.

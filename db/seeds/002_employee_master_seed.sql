@@ -21,7 +21,7 @@ VALUES
     ('CC', '1012345678', 'Laura Marcela Torres', 'ACTIVO', 'Guarda de Seguridad', DATE '2024-02-01', NULL, NULL, 'Termino fijo', 'Puesto Norte 1', 'Registro inicial para I2.', 'ACTIVO', 'SEED'),
     ('CC', '1023456789', 'Carlos Andres Mejia', 'ACTIVO', 'Supervisor de Zona', DATE '2023-09-15', NULL, NULL, 'Indefinido', 'Puesto Central', 'Pendiente normalizacion de cargo.', 'ACTIVO', 'SEED'),
     ('CC', '1034567890', 'Sandra Milena Ruiz', 'RETIRADO', 'Auxiliar TH', DATE '2022-05-10', DATE '2025-12-20', 'Renuncia', 'Indefinido', NULL, 'Ejemplo de retirado para filtros I2.', 'INACTIVO', 'SEED')
-ON CONFLICT (identification_number) DO UPDATE
+ON CONFLICT (identification_type, identification_number) DO UPDATE
 SET
     full_name = EXCLUDED.full_name,
     employment_status = EXCLUDED.employment_status,
