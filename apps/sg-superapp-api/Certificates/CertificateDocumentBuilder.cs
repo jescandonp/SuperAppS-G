@@ -1,5 +1,5 @@
-using PdfSharpCore.Drawing;
-using PdfSharpCore.Pdf;
+using PdfSharp.Drawing;
+using PdfSharp.Pdf;
 
 namespace Sg.SuperApp.Api.Certificates;
 
@@ -11,7 +11,7 @@ public static class CertificateDocumentBuilder
 
         using var document = new PdfDocument();
         var page = document.AddPage();
-        page.Size = PdfSharpCore.PageSize.Letter;
+        page.Size = PdfSharp.PageSize.Letter;
 
         using var gfx = XGraphics.FromPdfPage(page);
         if (data.CertificateType == "RETIRADO")

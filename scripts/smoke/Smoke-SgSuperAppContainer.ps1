@@ -61,7 +61,7 @@ try {
     # Hora de negocio, sesion de PostgreSQL y cultura es-CO, con el sistema en UTC.
     $tz = docker run --rm -e TZ=UTC -e PGHOST=$DbHost -v "$($root.Path)\scripts\smoke\TimeZoneCheck:/w/scripts/smoke/TimeZoneCheck" `
         -v "$($root.Path)\apps\sg-superapp-api\Services\BogotaClock.cs:/w/apps/sg-superapp-api/Services/BogotaClock.cs" `
-        -w /w/scripts/smoke/TimeZoneCheck mcr.microsoft.com/dotnet/sdk:6.0 sh -c "dotnet run 2>&1 | tail -3" 2>&1
+        -w /w/scripts/smoke/TimeZoneCheck mcr.microsoft.com/dotnet/sdk:10.0 sh -c "dotnet run 2>&1 | tail -3" 2>&1
     $tz | ForEach-Object { Write-Host "      $_" }
     Check "01:00 UTC del 27 sigue siendo el dia 26 (20:00) en Bogota" (($tz -join "`n") -match "clock: 2026-12-26 20:00")
     Check "la sesion de PostgreSQL usa America/Bogota" (($tz -join "`n") -match "TimeZone=America/Bogota")
